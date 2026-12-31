@@ -38,7 +38,7 @@ const buyFaq: CategoryFaq[] = [
   },
   {
     q: "Can I visit a property before deciding?",
-    a: "Always. Call or WhatsApp +91 88077 39441 and we will arrange a site visit at a time that suits you.",
+    a: "Always. Send an enquiry or use the WhatsApp button and we will arrange a site visit at a time that suits you.",
   },
 ];
 

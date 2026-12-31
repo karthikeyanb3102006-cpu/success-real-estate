@@ -1,24 +1,8 @@
 import { submitLeadFn } from "@/lib/leads.functions";
 import { cn } from "@/lib/utils";
-
-const WHATSAPP_NUMBER = "918807739441";
-
-function whatsappUrl(message: string) {
-  return `https://api.whatsapp.com/send?phone=${WHATSAPP_NUMBER}&text=${encodeURIComponent(message)}`;
-}
-
-// Preview panes block plain target="_blank" navigations, so open at the top level.
-function openWhatsApp(e: React.MouseEvent<HTMLAnchorElement>, href: string) {
-  e.preventDefault();
-  const opened = window.open(href, "_blank", "noopener,noreferrer");
-  if (!opened) {
-    try {
-      window.top!.location.href = href;
-    } catch {
-      window.location.href = href;
-    }
-  }
-}
+import { useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { toast } from "sonner";
 
 const WhatsAppIcon = ({ className }: { className?: string }) => (
   <svg
@@ -49,28 +33,43 @@ export function WhatsAppButton({
   propertySlug,
 }: WhatsAppButtonProps) {
   const text = label || (variant === "floating" ? "Chat on WhatsApp" : "WhatsApp us");
+  const [sending, setSending] = useState(false);
+  const submit = useServerFn(submitLeadFn);
 
   // Record the lead so a WhatsApp tap is never lost, then open WhatsApp.
-  const handleClick = (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
-    void submitLeadFn({
-      data: {
-        source: "whatsapp",
-        message,
-        ...(propertyTitle ? { property_title: propertyTitle } : {}),
-        ...(propertySlug ? { property_slug: propertySlug } : {}),
-        ...(typeof window !== "undefined" ? { page_path: window.location.pathname } : {}),
-      },
-    }).catch(() => undefined);
-    openWhatsApp(e, href);
+  const handleClick = async () => {
+    if (sending) return;
+    setSending(true);
+    // Reserve a window during the click, before awaiting the saved enquiry.
+    const opened = window.open("about:blank", "_blank");
+    if (opened) opened.opener = null;
+    try {
+      const result = await submit({
+        data: {
+          source: "whatsapp",
+          message,
+          ...(propertyTitle ? { property_title: propertyTitle } : {}),
+          ...(propertySlug ? { property_slug: propertySlug } : {}),
+          ...(typeof window !== "undefined" ? { page_path: window.location.pathname } : {}),
+        },
+      });
+      if (!result.whatsappUrl) throw new Error("WhatsApp is unavailable.");
+      if (opened) opened.location.href = result.whatsappUrl;
+      else window.location.href = result.whatsappUrl;
+    } catch {
+      opened?.close();
+      toast.error("We couldn't save your enquiry. Please try again.");
+    } finally {
+      setSending(false);
+    }
   };
 
   if (variant === "floating") {
     return (
-      <a
-        href={whatsappUrl(message)}
-        target="_blank"
-        rel="noopener noreferrer"
-        onClick={(e) => handleClick(e, whatsappUrl(message))}
+      <button
+        type="button"
+        disabled={sending}
+        onClick={handleClick}
         aria-label="Chat with Success Real Estate on WhatsApp"
         className={cn(
           "fixed bottom-5 right-5 z-50 inline-flex items-center gap-2 rounded-full border border-gold bg-gold px-4 py-3 text-sm font-semibold text-black shadow-lg transition-transform hover:scale-105 focus:outline-none focus:ring-2 focus:ring-gold focus:ring-offset-2 focus:ring-offset-background",
@@ -79,16 +78,15 @@ export function WhatsAppButton({
       >
         <WhatsAppIcon className="h-5 w-5" />
         <span className="hidden sm:inline">{text}</span>
-      </a>
+      </button>
     );
   }
 
   return (
-    <a
-      href={whatsappUrl(message)}
-      target="_blank"
-      rel="noopener noreferrer"
-      onClick={(e) => handleClick(e, whatsappUrl(message))}
+    <button
+      type="button"
+      disabled={sending}
+      onClick={handleClick}
       className={cn(
         "inline-flex items-center gap-2 rounded-lg border border-gold/60 px-4 py-2.5 text-sm font-medium text-gold transition-colors hover:bg-accent",
         className
@@ -96,6 +94,6 @@ export function WhatsAppButton({
     >
       <WhatsAppIcon className="h-4 w-4" />
       {text}
-    </a>
+    </button>
   );
 }

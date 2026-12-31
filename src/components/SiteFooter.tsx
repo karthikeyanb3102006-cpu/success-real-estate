@@ -24,7 +24,7 @@ export function SiteFooter() {
         </div>
         <div className="text-sm text-muted-foreground">
           <p className="eyebrow">Concierge desk</p>
-          <p className="mt-4">+91 88077 39441</p>
+          <p className="mt-4">Contact details shared after an enquiry</p>
           <p>concierge@successrealestate.com</p>
           <p className="mt-4">NSK Street, Selvapuram, Perur Main Road,</p>
           <p>Near GM Bakery, Coimbatore, Tamil Nadu</p>

@@ -32,7 +32,6 @@ export const Route = createFileRoute("/contact")({
           "@type": "RealEstateAgent",
           name: "Success Real Estate",
           url: "https://success-real-estate.lovable.app/",
-          telephone: "+91 88077 39441",
           email: "concierge@successrealestate.com",
           address: {
             "@type": "PostalAddress",
@@ -134,7 +133,7 @@ function ContactPage() {
           <div className="rounded-xl border border-gold/35 bg-card p-6">
             <h2 className="font-display text-xl">Direct lines</h2>
             <div className="mt-4 space-y-3 text-sm text-muted-foreground">
-              <p className="inline-flex items-center gap-3"><Phone className="h-4 w-4 text-gold" /> +91 88077 39441</p>
+              <p className="inline-flex items-center gap-3"><Phone className="h-4 w-4 text-gold" /> Contact details shared after an enquiry</p>
               <p className="inline-flex items-center gap-3"><Mail className="h-4 w-4 text-gold" /> concierge@successrealestate.com</p>
               <p className="inline-flex items-center gap-3"><MessageSquare className="h-4 w-4 text-gold" /> Live chat, 8am–9pm daily</p>
             </div>

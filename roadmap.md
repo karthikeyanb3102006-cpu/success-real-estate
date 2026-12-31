@@ -1,5 +1,6 @@
 # Current work
 
+- [x] Verify the preview build, fix typed lead updates and public enquiry saves, remove public phone disclosures, and check admin-only site settings access.
 - [x] Fix the broken build (missing email import, stray tag, type errors).
 - [x] Restrict property photo reads to published listings and verify the security fix.
 - [x] Restrict site settings reads to admins (security fix, migration 0002).

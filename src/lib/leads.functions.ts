@@ -1,5 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { LeadSubmissionResult } from "./leads.server";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Database } from "@/integrations/supabase/types";
@@ -25,29 +27,15 @@ export type LeadInput = z.infer<typeof leadInputSchema>;
 
 export const submitLeadFn = createServerFn({ method: "POST" })
   .inputValidator((data: LeadInput) => leadInputSchema.parse(data))
-  .handler(async ({ data }): Promise<{ ok: true }> => {
+  .handler(async ({ data }): Promise<LeadSubmissionResult> => {
     const { serverPublicSupabase } = await import("./properties.server");
-    const supabase = serverPublicSupabase();
-    const { data: inserted, error } = await supabase
-      .from("leads")
-      .insert({
-        source: data.source,
-        name: data.name ?? null,
-        contact: data.contact ?? null,
-        intent: data.intent ?? null,
-        message: data.message ?? null,
-        property_slug: data.property_slug ?? null,
-        property_title: data.property_title ?? null,
-        page_path: data.page_path ?? null,
-      })
-      .select("id")
-      .single();
-    if (error) throw new Error(error.message);
-
-    return { ok: true };
+    const { saveEnquiry } = await import("./leads.server");
+    const { setResponseHeader } = await import("@tanstack/react-start/server");
+    setResponseHeader("Cache-Control", "no-store");
+    return saveEnquiry(serverPublicSupabase(), data);
   });
 
-async function admin(context: { supabase: any; userId: string }) {
+async function admin(context: { supabase: SupabaseClient<Database>; userId: string }) {
   const { assertAdmin } = await import("./admin-properties.server");
   await assertAdmin(context.supabase, context.userId);
   return context.supabase;
@@ -106,7 +94,9 @@ export const adminUpdateLeadFn = createServerFn({ method: "POST" })
   .inputValidator((data: z.input<typeof updateSchema>) => updateSchema.parse(data))
   .handler(async ({ data, context }): Promise<{ ok: true }> => {
     const supabase = await admin(context);
-    const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
+    const patch: Database["public"]["Tables"]["leads"]["Update"] = {
+      updated_at: new Date().toISOString(),
+    };
     if (data.status !== undefined) patch["status"] = data.status;
     if (data.assigned_to !== undefined) patch["assigned_to"] = data.assigned_to;
     if (data.follow_up_on !== undefined) patch["follow_up_on"] = data.follow_up_on;
