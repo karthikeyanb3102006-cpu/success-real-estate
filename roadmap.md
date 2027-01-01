@@ -1,5 +1,7 @@
 # Current work
 
+- [ ] Repair public connection settings in production browser files; verify mobile preview, production output, and live deployment.
+
 - [x] Verify the preview build, fix typed lead updates and public enquiry saves, remove public phone disclosures, and check admin-only site settings access.
 - [x] Fix the broken build (missing email import, stray tag, type errors).
 - [x] Restrict property photo reads to published listings and verify the security fix.

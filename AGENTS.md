@@ -8,3 +8,5 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+
+- Keep the project’s public URL and publishable key explicitly defined in vite.config.ts for browser builds; deployment environments may omit VITE_* values. Never define private credentials there.

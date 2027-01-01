@@ -14,6 +14,12 @@ export default defineConfig({
     server: { entry: "server" },
   },
   vite: {
+    // Public project connection settings must also be present when the publish
+    // environment does not provide VITE_* values. Never put private keys here.
+    define: {
+      "import.meta.env.VITE_SUPABASE_URL": JSON.stringify("https://dxqqbthojstynokgeytl.supabase.co"),
+      "import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY": JSON.stringify("sb_publishable_LTLn3RCNlLyiGtPYwnTJDA_LhuwGzNl"),
+    },
     plugins: [mcpPlugin()],
   },
 });
