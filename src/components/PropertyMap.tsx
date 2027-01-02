@@ -25,10 +25,16 @@ export default function PropertyMap({
   const searchMarkerRef = useRef<google.maps.Marker | null>(null);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const navigate = useNavigate();
 
   useEffect(() => {
     let cancelled = false;
+    setError(null);
+    const authFailure = () => {
+      if (!cancelled) setError("Google Maps could not authorize this website. The owner needs to check its Google Maps connection.");
+    };
+    window.addEventListener("success-maps-auth-error", authFailure);
 
     loadGoogleMaps()
       .then((maps) => {
@@ -41,7 +47,9 @@ export default function PropertyMap({
             styles: MAP_STYLE_LUXE,
             disableDefaultUI: true,
             zoomControl: true,
-} as google.maps.MapOptions);
+            clickableIcons: false,
+            gestureHandling: "cooperative",
+          });
         }
 
         setReady(true);
@@ -67,11 +75,17 @@ export default function PropertyMap({
             },
           });
 
-          const info = new maps.InfoWindow({
-            content: `<div style="font-family:system-ui;color:#111;min-width:150px">
-              <strong>${l.title}</strong><br/>${l.city}<br/><span style="color:#8a6d1f">${formatPrice(l)}</span>
-            </div>`,
-          });
+          const content = document.createElement("div");
+          content.style.cssText = "font-family:system-ui;color:#111;min-width:150px";
+          const title = document.createElement("strong");
+          title.textContent = l.title;
+          const city = document.createElement("div");
+          city.textContent = l.city;
+          const price = document.createElement("span");
+          price.style.color = "#8a6d1f";
+          price.textContent = formatPrice(l);
+          content.append(title, city, price);
+          const info = new maps.InfoWindow({ content });
           marker.addListener("mouseover", () => info.open({ map: mapRef.current!, anchor: marker }));
           marker.addListener("mouseout", () => info.close());
           if (interactiveMarkers) {
@@ -95,16 +109,35 @@ export default function PropertyMap({
 
     return () => {
       cancelled = true;
+      window.removeEventListener("success-maps-auth-error", authFailure);
+      markersRef.current.forEach((marker) => {
+        window.google?.maps?.event.clearInstanceListeners(marker);
+        marker.setMap(null);
+      });
+      markersRef.current = [];
     };
-  }, [listings, zoom, interactiveMarkers, navigate]);
+  }, [listings, zoom, interactiveMarkers, navigate, attempt]);
+
+  useEffect(() => () => {
+    searchMarkerRef.current?.setMap(null);
+    if (mapRef.current) window.google?.maps?.event.clearInstanceListeners(mapRef.current);
+    mapRef.current = null;
+  }, []);
 
   if (error) {
     return (
       <div
-        className="flex items-center justify-center rounded-xl border border-gold/40 bg-surface p-6 text-center text-sm text-muted-foreground"
+        role="status"
+        className="flex flex-col items-center justify-center gap-3 rounded-xl border border-gold/40 bg-surface p-6 text-center text-sm text-muted-foreground"
         style={{ height }}
       >
-        {error}
+        <p>{error}</p>
+        <button type="button" className="text-gold" onClick={() => {
+          mapRef.current = null;
+          setReady(false);
+          setError(null);
+          setAttempt((current) => current + 1);
+        }}>Retry map</button>
       </div>
     );
   }
@@ -140,7 +173,8 @@ export default function PropertyMap({
   return (
     <div className="relative w-full">
       {searchable && ready && <MapSearchBox onSelect={focusLocation} onClear={clearSearch} />}
-      <div ref={ref} style={{ height }} className="w-full rounded-xl" />
+      {!ready && <p role="status" className="absolute inset-0 flex items-center justify-center text-sm text-muted-foreground">Loading map…</p>}
+      <div ref={ref} aria-label="Property locations map" style={{ height }} className="w-full rounded-xl" />
     </div>
   );
 }

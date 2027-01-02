@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { Search, X } from "lucide-react";
-
-type Suggestion = { text: string; placeId: string };
+import { Link } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { useQuery } from "@tanstack/react-query";
+import { useSession } from "@/lib/auth";
+import { mapPlaceFn, mapSuggestionsFn } from "@/lib/maps-search.functions";
+import type { MapSuggestion } from "@/lib/maps-search";
 
 type Props = {
   onSelect: (place: { lat: number; lng: number; label: string }) => void;
@@ -10,57 +14,59 @@ type Props = {
 
 export default function MapSearchBox({ onSelect, onClear }: Props) {
   const [value, setValue] = useState("");
-  const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
+  const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
-  const sessionRef = useRef<google.maps.places.AutocompleteSessionToken | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [sessionToken, setSessionToken] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [selecting, setSelecting] = useState(false);
+  const requestRef = useRef(0);
+  const selectedRef = useRef("");
+  const { user } = useSession();
+  const getSuggestions = useServerFn(mapSuggestionsFn);
+  const getPlace = useServerFn(mapPlaceFn);
+
+  const { data: suggestions = [], error: searchError, isFetching } = useQuery({
+    queryKey: ["map-location-suggestions", user?.id, query, sessionToken],
+    queryFn: () => getSuggestions({ data: { input: query, sessionToken } }),
+    enabled: Boolean(user && sessionToken && query.length >= 3 && open),
+    staleTime: 30000,
+    gcTime: 60000,
+    retry: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    refetchOnMount: false,
+  });
 
   useEffect(() => {
-    if (timer.current) clearTimeout(timer.current);
     const q = value.trim();
-    if (q.length < 3) {
-      setSuggestions([]);
+    setQuery("");
+    if (!user || q.length < 3 || value === selectedRef.current) {
       return;
     }
-    timer.current = setTimeout(async () => {
-      try {
-        const places = (await google.maps.importLibrary("places")) as google.maps.PlacesLibrary;
-        const { AutocompleteSuggestion, AutocompleteSessionToken } = places;
-        sessionRef.current ??= new AutocompleteSessionToken();
-        const { suggestions: res } = await AutocompleteSuggestion.fetchAutocompleteSuggestions({
-          input: q,
-          sessionToken: sessionRef.current,
-        });
-        setSuggestions(
-          res
-            .map((s) => s.placePrediction)
-            .filter((p): p is google.maps.places.PlacePrediction => Boolean(p))
-            .slice(0, 5)
-            .map((p) => ({ text: p.text.toString(), placeId: p.placeId })),
-        );
-        setOpen(true);
-      } catch {
-        setSuggestions([]);
-      }
+    const timer = setTimeout(() => {
+      setSessionToken((current) => current || crypto.randomUUID());
+      setQuery(q);
     }, 300);
+    return () => clearTimeout(timer);
+  }, [value, user?.id]);
 
-    return () => {
-      if (timer.current) clearTimeout(timer.current);
-    };
-  }, [value]);
-
-  const choose = async (s: Suggestion) => {
+  const choose = async (s: MapSuggestion) => {
+    const request = ++requestRef.current;
+    selectedRef.current = s.text;
     setValue(s.text);
     setOpen(false);
+    setError(null);
+    setSelecting(true);
     try {
-      const places = (await google.maps.importLibrary("places")) as google.maps.PlacesLibrary;
-      const place = new places.Place({ id: s.placeId });
-      await place.fetchFields({ fields: ["location", "displayName", "formattedAddress"] });
-      const loc = place.location;
-      if (loc) onSelect({ lat: loc.lat(), lng: loc.lng(), label: s.text });
-      sessionRef.current = null;
-    } catch {
-      /* ignore */
+      const place = await getPlace({ data: { placeId: s.placeId, sessionToken } });
+      if (request === requestRef.current) onSelect(place);
+    } catch (cause) {
+      if (request === requestRef.current) setError(cause instanceof Error ? cause.message : "Location search is unavailable. Please try again.");
+    } finally {
+      if (request === requestRef.current) {
+        setSessionToken("");
+        setSelecting(false);
+      }
     }
   };
 
@@ -70,8 +76,15 @@ export default function MapSearchBox({ onSelect, onClear }: Props) {
         <Search className="h-4 w-4 text-gold" />
         <input
           value={value}
-          onChange={(e) => setValue(e.target.value)}
-          onFocus={() => suggestions.length && setOpen(true)}
+          onChange={(e) => {
+            requestRef.current++;
+            selectedRef.current = "";
+            setSelecting(false);
+            setError(null);
+            setValue(e.target.value);
+            setOpen(true);
+          }}
+          onFocus={() => setOpen(true)}
           placeholder="Search a city, area or landmark"
           aria-label="Search location on map"
           className="w-full bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
@@ -82,7 +95,12 @@ export default function MapSearchBox({ onSelect, onClear }: Props) {
             aria-label="Clear location search"
             onClick={() => {
               setValue("");
-              setSuggestions([]);
+              setQuery("");
+              setSessionToken("");
+              setError(null);
+              setSelecting(false);
+              selectedRef.current = "";
+              requestRef.current++;
               setOpen(false);
               onClear?.();
             }}
@@ -92,7 +110,7 @@ export default function MapSearchBox({ onSelect, onClear }: Props) {
           </button>
         )}
       </div>
-      {open && suggestions.length > 0 && (
+      {open && query === value.trim() && suggestions.length > 0 && (
         <ul className="mt-1 overflow-hidden rounded-lg border border-gold/30 bg-background/98 shadow-xl backdrop-blur">
           {suggestions.map((s) => (
             <li key={s.placeId}>
@@ -106,6 +124,12 @@ export default function MapSearchBox({ onSelect, onClear }: Props) {
             </li>
           ))}
         </ul>
+      )}
+      {value && (!user || error || searchError || selecting || isFetching || (query && suggestions.length === 0)) && (
+        <p role="status" className="mt-1 rounded-lg border border-gold/30 bg-background/95 px-3 py-2 text-sm text-muted-foreground">
+          {!user ? <Link to="/auth" className="text-gold">Sign in to search locations. Listing markers remain public.</Link>
+            : error || searchError?.message || (selecting ? "Finding location…" : isFetching ? "Searching locations…" : "No matching locations. Try a more specific area.")}
+        </p>
       )}
     </div>
   );

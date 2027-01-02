@@ -1,5 +1,8 @@
 # Current work
 
+- [ ] Restore the missing managed Google Maps browser key (owner connection sync required), publish, and verify maps on an authorized site.
+- [x] Repair listing map initialization and migrate location search to authenticated Places server calls; six tests pass and desktop/mobile preview browsing and missing-key recovery pass. Live map rendering and Places results remain unverified until the owner restores the browser key.
+
 - [x] Repair browser connection settings and share initial listing data; verify production build and mobile/desktop preview.
 - [x] Confirm live mobile/desktop home loading, real photos, listings navigation and reloads; verify private site settings and no service-worker cache.
 

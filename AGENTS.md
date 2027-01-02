@@ -10,3 +10,4 @@
 <!-- LOVABLE:END -->
 
 - Keep the project’s public URL and publishable key explicitly defined in vite.config.ts for browser builds; deployment environments may omit VITE_* values. Never define private credentials there.
+- Google Maps rendering uses only the connector's public browser key; Places search uses authenticated server functions and server-only connector credentials because the managed browser key does not authorize Places.
